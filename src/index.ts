@@ -651,7 +651,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           title: l.title,
           ...(l.hex_color && { hex_color: l.hex_color })
         }));
-        const result = await vikunjaRequest(`/tasks/${task_id}/labels/bulk`, "POST", {
+        const result = await vikunjaRequest(`/tasks/${task_id}`, "POST", {
           labels: cleanLabels,
         });
         return {
