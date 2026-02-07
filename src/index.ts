@@ -641,34 +641,47 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       case "update_task_labels": {
         const { task_id, labels } = args as {
           task_id: number;
-          hex_color?: string;
-          reminders?: string[];
           labels: Array<{ id: number; title: string; hex_color?: string }>;
         };
         
-        // GET current task to preserve all existing fields
+        // 1. Get current task to see existing labels
         const currentTask = await vikunjaRequest(`/tasks/${task_id}`, "GET");
+        const existingLabels = currentTask.labels || [];
+        const existingLabelIds = existingLabels.map((l: any) => l.id);
+        const newLabelIds = labels.map(l => l.id);
         
-        // Filter out undefined fields to avoid validation errors
-        const cleanLabels = labels.map(l => ({
-          id: l.id,
-          title: l.title,
-          ...(l.hex_color && { hex_color: l.hex_color })
-        }));
+        // 2. Determine which labels to remove and which to add
+        const labelsToRemove = existingLabelIds.filter((id: number) => !newLabelIds.includes(id));
+        const labelsToAdd = newLabelIds.filter((id: number) => !existingLabelIds.includes(id));
         
-        // POST with ALL existing fields + new labels
-        const result = await vikunjaRequest(`/tasks/${task_id}`, "POST", {
-          ...currentTask,  // Preserve all existing fields
-          labels: cleanLabels
-        });
+        // 3. Remove labels that are no longer needed
+        for (const labelId of labelsToRemove) {
+          await vikunjaRequest(`/tasks/${task_id}/labels/${labelId}`, "DELETE");
+        }
+        
+        // 4. Add new labels
+        for (const labelId of labelsToAdd) {
+          await vikunjaRequest(`/tasks/${task_id}/labels`, "PUT", {
+            label_id: labelId
+          });
+        }
+        
+        // 5. Get updated task to return
+        const updatedTask = await vikunjaRequest(`/tasks/${task_id}`, "GET");
         
         return {
           content: [
             {
               type: "text",
-              text: JSON.stringify(result, null, 2),
-            },
-          ],
+              text: JSON.stringify({
+                success: true,
+                task_id: task_id,
+                labels: updatedTask.labels || [],
+                labels_removed: labelsToRemove.length,
+                labels_added: labelsToAdd.length
+              }, null, 2)
+            }
+          ]
         };
       }
 
