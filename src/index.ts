@@ -645,15 +645,23 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           reminders?: string[];
           labels: Array<{ id: number; title: string; hex_color?: string }>;
         };
+        
+        // GET current task to preserve all existing fields
+        const currentTask = await vikunjaRequest(`/tasks/${task_id}`, "GET");
+        
         // Filter out undefined fields to avoid validation errors
         const cleanLabels = labels.map(l => ({
           id: l.id,
           title: l.title,
           ...(l.hex_color && { hex_color: l.hex_color })
         }));
+        
+        // POST with ALL existing fields + new labels
         const result = await vikunjaRequest(`/tasks/${task_id}`, "POST", {
-          labels: cleanLabels,
+          ...currentTask,  // Preserve all existing fields
+          labels: cleanLabels
         });
+        
         return {
           content: [
             {
